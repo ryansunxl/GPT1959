@@ -1,0 +1,60 @@
+# GPT1959 .gitignore
+# IMPORTANT: Do NOT ignore .kiro/ directory for hackathon submission!
+
+# Build artifacts
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+bin/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+*.egg-info/
+dist/
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.cache
+
+# Model checkpoints (too large for git, use releases)
+weights/*.bin
+!weights/.gitkeep
+data/raw/*.txt
+!data/raw/.gitkeep
+
+# Test outputs
+test_output/
+*.test
+
+# DO NOT IGNORE .kiro/ - Required for hackathon!
+# .kiro/  <- This line is commented out on purpose!

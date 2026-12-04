@@ -16,6 +16,19 @@
 *>   used (Req 6.7); FWD-N then holds the number of positions actually run.
 *>   FWD-TOKENS is never modified.
 *>
+*> KV CACHE (incremental decoding):
+*>   Every FWD-RUN / FWD-RUN-NEXT keeps the keys and values of each layer
+*>   in K-VAL(l, p, d) / V-VAL(l, p, d) and records which positions they
+*>   cover (FWD-CACHE-N positions, starting after token FWD-CACHE-BASE).
+*>   PERFORM FWD-RUN-NEXT instead of FWD-RUN after appending exactly one
+*>   token to FWD-TOKENS, with FWD-TOKENS(1..FWD-N-TOKENS - 1) unchanged
+*>   since the previous run. It then computes only the newest position and
+*>   reads earlier keys and values from the cache. It uses the same
+*>   operations in the same order as FWD-RUN, so the logits are identical.
+*>   If the cache does not line up (first call, window slid past seq_len,
+*>   FWD-CACHE-N reset to 0) it falls back to a full run. A caller that
+*>   changes earlier tokens must use FWD-RUN or MOVE 0 TO FWD-CACHE-N.
+*>
 *> The activation buffers below are sized to Max_Limits (seq_len 128,
 *> dim 256, hidden_dim 1024, vocab_size 2000) and reused for every layer;
 *> all loops run only to Config_Header bounds. Subscripts are 1-based:
@@ -33,13 +46,16 @@
 *> LayerNorm output: a[p] before attention, reused as m[p] before the MLP
    05 A-ROW   OCCURS 128 TIMES.
       10 A-VAL   COMP-2 OCCURS 256 TIMES.
-*> query, key and value vectors
+*> query vectors
    05 Q-ROW   OCCURS 128 TIMES.
       10 Q-VAL   COMP-2 OCCURS 256 TIMES.
-   05 K-ROW   OCCURS 128 TIMES.
-      10 K-VAL   COMP-2 OCCURS 256 TIMES.
-   05 V-ROW   OCCURS 128 TIMES.
-      10 V-VAL   COMP-2 OCCURS 256 TIMES.
+*> key and value vectors per layer (n_layers <= 4); this is the KV cache
+   05 K-LAYER OCCURS 4 TIMES.
+      10 K-ROW   OCCURS 128 TIMES.
+         15 K-VAL   COMP-2 OCCURS 256 TIMES.
+   05 V-LAYER OCCURS 4 TIMES.
+      10 V-ROW   OCCURS 128 TIMES.
+         15 V-VAL   COMP-2 OCCURS 256 TIMES.
 *> attention context ctx[p]
    05 C-ROW   OCCURS 128 TIMES.
       10 C-VAL   COMP-2 OCCURS 256 TIMES.
@@ -74,3 +90,11 @@
    05 FWD-ACC            COMP-2.
    05 FWD-PROB           COMP-2.
    05 FWD-SHOW-NUM       PIC Z(8)9.
+*> first position to compute (1 = full run, FWD-N = newest only)
+   05 FWD-P0             PIC 9(9) COMP-5.
+
+*> KV cache state: positions 1..FWD-CACHE-N hold valid keys and values
+*> for the window that starts after token FWD-CACHE-BASE.
+01 FWD-CACHE.
+   05 FWD-CACHE-N        PIC 9(9) COMP-5 VALUE 0.
+   05 FWD-CACHE-BASE     PIC 9(9) COMP-5 VALUE 0.

@@ -39,7 +39,8 @@
 *>                  SMP-STATE (PERFORM SMP-INIT-PRNG first); TOK-DEC-AT-START
 *>                  ('Y' if nothing is printed yet on the line, so the first
 *>                  word gets no leading space); SMP-COL.
-*>                  For each new token: FWD-RUN, SMP-SAMPLE, append to
+*>                  For each new token: FWD-RUN (first token) or
+*>                  FWD-RUN-NEXT (later tokens, KV cache), SMP-SAMPLE, append to
 *>                  FWD-TOKENS, decode and DISPLAY ... WITH NO ADVANCING
 *>                  (Req 7.4, 7.5). No newline is written at the end, so the
 *>                  caller decides how to finish the line.

@@ -5,7 +5,8 @@
 *> Mirrors python/model.py (GPT1959) and design.md operation for operation:
 *> pre-LN GPT-2, single attention head with scale 1/sqrt(dim), causal mask,
 *> ReLU MLP, final LayerNorm and an output projection tied to wte.
-*> Full recompute: every call runs all positions (no KV cache).
+*> FWD-RUN recomputes every position; FWD-RUN-NEXT computes only the newest
+*> position and reads earlier keys/values from the per-layer KV cache.
 *> No COMP-2 expression uses "-" (gcobol 15.2 bug, see mathops-ws.cpy);
 *> integer COMP-5 subtraction is safe and is used for index arithmetic.
 
@@ -24,7 +25,38 @@ FWD-RUN.
     END-IF
     COMPUTE FWD-BASE = FWD-N-TOKENS - FWD-N
     COMPUTE FWD-SCALE = 1 / FUNCTION SQRT(HDR-DIM)
+    MOVE 1 TO FWD-P0
+    PERFORM FWD-LAYERS
+    .
 
+*> Incremental entry point (see KV CACHE in forward-ws.cpy): same inputs
+*> and outputs as FWD-RUN, but when the cache holds every earlier position
+*> of the same window only the newest position is computed.
+FWD-RUN-NEXT.
+    IF FWD-N-TOKENS > HDR-SEQ-LEN
+        MOVE HDR-SEQ-LEN TO FWD-N
+    ELSE
+        MOVE FWD-N-TOKENS TO FWD-N
+    END-IF
+    IF FWD-N = 0
+        DISPLAY "FORWARD ERROR: empty token sequence"
+        MOVE 1 TO RETURN-CODE
+        STOP RUN
+    END-IF
+    COMPUTE FWD-BASE = FWD-N-TOKENS - FWD-N
+    COMPUTE FWD-SCALE = 1 / FUNCTION SQRT(HDR-DIM)
+    IF FWD-CACHE-N > 0 AND FWD-CACHE-BASE = FWD-BASE
+            AND FWD-CACHE-N + 1 = FWD-N
+        MOVE FWD-N TO FWD-P0
+    ELSE
+        MOVE 1 TO FWD-P0
+    END-IF
+    PERFORM FWD-LAYERS
+    .
+
+*> Positions FWD-P0..FWD-N through every layer, then the final LayerNorm
+*> and logits; afterwards the cache covers positions 1..FWD-N.
+FWD-LAYERS.
     PERFORM FWD-EMBED
     PERFORM VARYING FWD-L FROM 1 BY 1 UNTIL FWD-L > HDR-N-LAYERS
         MOVE OFF-LAYER(FWD-L) TO FWD-LOFF
@@ -32,11 +64,13 @@ FWD-RUN.
         PERFORM FWD-MLP-BLOCK
     END-PERFORM
     PERFORM FWD-FINAL
+    MOVE FWD-N TO FWD-CACHE-N
+    MOVE FWD-BASE TO FWD-CACHE-BASE
     .
 
 *> x[p] = wte[t[p]] + wpe[p]   (token embedding + learned position embedding)
 FWD-EMBED.
-    PERFORM VARYING FWD-P FROM 1 BY 1 UNTIL FWD-P > FWD-N
+    PERFORM VARYING FWD-P FROM FWD-P0 BY 1 UNTIL FWD-P > FWD-N
         MOVE FWD-TOKENS(FWD-BASE + FWD-P) TO FWD-TOK
         IF FWD-TOK >= HDR-VOCAB-SIZE
             MOVE FWD-TOK TO FWD-SHOW-NUM
@@ -61,7 +95,7 @@ FWD-EMBED.
 *>   x = x + Wo ctx + bo
 FWD-ATTN-BLOCK.
     *> LayerNorm 1 and the Q/K/V projections, one position at a time.
-    PERFORM VARYING FWD-P FROM 1 BY 1 UNTIL FWD-P > FWD-N
+    PERFORM VARYING FWD-P FROM FWD-P0 BY 1 UNTIL FWD-P > FWD-N
         PERFORM VARYING FWD-D FROM 1 BY 1 UNTIL FWD-D > HDR-DIM
             MOVE X-VAL(FWD-P, FWD-D) TO MOP-IN(FWD-D)
         END-PERFORM
@@ -87,23 +121,23 @@ FWD-ATTN-BLOCK.
         COMPUTE MOP-B-OFF = FWD-LOFF + BK-REL
         PERFORM MOP-MATVEC
         PERFORM VARYING FWD-D FROM 1 BY 1 UNTIL FWD-D > HDR-DIM
-            MOVE MOP-OUT(FWD-D) TO K-VAL(FWD-P, FWD-D)
+            MOVE MOP-OUT(FWD-D) TO K-VAL(FWD-L, FWD-P, FWD-D)
         END-PERFORM
         COMPUTE MOP-W-OFF = FWD-LOFF + WV-REL
         COMPUTE MOP-B-OFF = FWD-LOFF + BV-REL
         PERFORM MOP-MATVEC
         PERFORM VARYING FWD-D FROM 1 BY 1 UNTIL FWD-D > HDR-DIM
-            MOVE MOP-OUT(FWD-D) TO V-VAL(FWD-P, FWD-D)
+            MOVE MOP-OUT(FWD-D) TO V-VAL(FWD-L, FWD-P, FWD-D)
         END-PERFORM
     END-PERFORM
 
     *> Causal attention: query p looks only at key positions 1..p (Req 6.4).
-    PERFORM VARYING FWD-P FROM 1 BY 1 UNTIL FWD-P > FWD-N
+    PERFORM VARYING FWD-P FROM FWD-P0 BY 1 UNTIL FWD-P > FWD-N
         PERFORM VARYING FWD-J FROM 1 BY 1 UNTIL FWD-J > FWD-P
             MOVE 0 TO FWD-ACC
             PERFORM VARYING FWD-D FROM 1 BY 1 UNTIL FWD-D > HDR-DIM
                 COMPUTE FWD-ACC = FWD-ACC
-                    + Q-VAL(FWD-P, FWD-D) * K-VAL(FWD-J, FWD-D)
+                    + Q-VAL(FWD-P, FWD-D) * K-VAL(FWD-L, FWD-J, FWD-D)
             END-PERFORM
             COMPUTE MOP-IN(FWD-J) = FWD-ACC * FWD-SCALE
         END-PERFORM
@@ -117,14 +151,14 @@ FWD-ATTN-BLOCK.
             MOVE 0 TO FWD-ACC
             PERFORM VARYING FWD-J FROM 1 BY 1 UNTIL FWD-J > FWD-P
                 COMPUTE FWD-ACC = FWD-ACC
-                    + SCORE-VAL(FWD-J) * V-VAL(FWD-J, FWD-D)
+                    + SCORE-VAL(FWD-J) * V-VAL(FWD-L, FWD-J, FWD-D)
             END-PERFORM
             MOVE FWD-ACC TO C-VAL(FWD-P, FWD-D)
         END-PERFORM
     END-PERFORM
 
     *> Output projection Wo and the residual add.
-    PERFORM VARYING FWD-P FROM 1 BY 1 UNTIL FWD-P > FWD-N
+    PERFORM VARYING FWD-P FROM FWD-P0 BY 1 UNTIL FWD-P > FWD-N
         PERFORM VARYING FWD-D FROM 1 BY 1 UNTIL FWD-D > HDR-DIM
             MOVE C-VAL(FWD-P, FWD-D) TO MOP-IN(FWD-D)
         END-PERFORM
@@ -145,7 +179,7 @@ FWD-ATTN-BLOCK.
 *> MLP block of layer FWD-L (offset FWD-LOFF):
 *>   m = LN2(x); h = relu(W1 m + b1); f = W2 h + b2; x = x + f
 FWD-MLP-BLOCK.
-    PERFORM VARYING FWD-P FROM 1 BY 1 UNTIL FWD-P > FWD-N
+    PERFORM VARYING FWD-P FROM FWD-P0 BY 1 UNTIL FWD-P > FWD-N
         *> LayerNorm 2 -> m[p] (stored in A-ROW)
         PERFORM VARYING FWD-D FROM 1 BY 1 UNTIL FWD-D > HDR-DIM
             MOVE X-VAL(FWD-P, FWD-D) TO MOP-IN(FWD-D)

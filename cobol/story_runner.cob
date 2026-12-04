@@ -26,14 +26,16 @@
 *> CONTEXT AND SETTINGS (Req 8.5, 7.4, 7.6)
 *>   The context is the recent story as tokens: each node text when it is
 *>   shown, the chosen option text, and the generated continuation.
-*>   SR-CONTEXT-WINDOW (default 32) caps the context for speed: the window
+*>   SR-CONTEXT-WINDOW (default 128) caps the context: the window
 *>   is W = min(SR-CONTEXT-WINDOW, seq_len), and only the last W tokens are
 *>   kept. Before each generation the prompt is cut to its last
 *>   W - SR-MAX-NEW tokens (at least 1), so prompt plus continuation stays
-*>   within W and every forward pass runs on at most W tokens. Cost per token
-*>   grows with the number of tokens in the forward pass; at W = 32 Tiny
-*>   runs well under the 1 s/token target of Req 7.6.
-*>   SR-MAX-NEW (default 16) is the continuation length per choice.
+*>   within W and every forward pass runs on at most W tokens. Staying
+*>   within W also keeps the KV cache valid for every new token (a window
+*>   that slides past seq_len forces full forward passes). With the KV
+*>   cache Tiny (W = 64) runs at about 0.07 s/token, well under the
+*>   1 s/token target of Req 7.6; Small (W = 128) at about 3 s/token.
+*>   SR-MAX-NEW (default 32) is the continuation length per choice.
 *>   The sampler keeps its defaults (seed 1959, temperature 0.8). The PRNG is
 *>   seeded once and continues across restarts; design.md does not ask for
 *>   a reseed. A restart clears the context.
@@ -79,8 +81,8 @@ COPY "forward-ws.cpy".
 COPY "sampler-ws.cpy".
 
 *> Settings (see the header comment).
-01 SR-CONTEXT-WINDOW     PIC 9(4) COMP-5 VALUE 32.
-01 SR-MAX-NEW            PIC 9(4) COMP-5 VALUE 16.
+01 SR-CONTEXT-WINDOW     PIC 9(4) COMP-5 VALUE 128.
+01 SR-MAX-NEW            PIC 9(4) COMP-5 VALUE 32.
 01 SR-WIDTH              PIC 9(4) COMP-5 VALUE 80.
 
 *> Paths and arguments.

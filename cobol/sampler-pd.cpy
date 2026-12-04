@@ -82,7 +82,14 @@ SMP-GENERATE.
     PERFORM SMP-CLOCK
     MOVE SMP-NOW-HS TO SMP-START-HS
     PERFORM VARYING SMP-K FROM 1 BY 1 UNTIL SMP-K > SMP-MAX-NEW
-        PERFORM FWD-RUN
+        *> The first pass runs the whole prompt and fills the KV cache;
+        *> later passes add one token each, so FWD-RUN-NEXT computes only
+        *> the new position (it falls back to a full run when it must).
+        IF SMP-K = 1
+            PERFORM FWD-RUN
+        ELSE
+            PERFORM FWD-RUN-NEXT
+        END-IF
         PERFORM SMP-SAMPLE
         PERFORM SMP-APPEND
         MOVE SMP-TOKEN TO TOK-DEC-ID

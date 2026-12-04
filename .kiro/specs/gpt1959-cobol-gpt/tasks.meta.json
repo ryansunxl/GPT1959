@@ -1,0 +1,206 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create the project skeleton and `scripts/build.ps1` with a hello-world compile": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345475289
+      },
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345482677
+      }
+    ],
+    "1.2 Prove COBOL can read an int64 and a float64 written by Python": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345475424
+      }
+    ],
+    "2.1 Implement Gutenberg download, license stripping, and the sources manifest in `python/data_prep.py`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476399
+      }
+    ],
+    "2.2 Implement tokenization, vocabulary, encoding, and reporting": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476488
+      }
+    ],
+    "3.1 Create `config/tiny.json` and config loading with Max_Limits validation": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476575
+      }
+    ],
+    "3.2 Implement the GPT_Model in `python/model.py`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476633
+      }
+    ],
+    "3.3 Implement `python/train.py` and train the tiny model": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476690
+      }
+    ],
+    "4.1 Implement `python/export.py` with read-back verification": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476756
+      }
+    ],
+    "4.2 Write the Reference_File from the exporter": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476814
+      }
+    ],
+    "5.1 Implement `cobol/loader.cpy` and a load-check driver": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476872
+      }
+    ],
+    "6.1 Implement `cobol/mathops.cpy`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345476941
+      }
+    ],
+    "6.2 Write math-op unit tests in `cobol/tests.cob` and `scripts/test.ps1`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477038
+      }
+    ],
+    "7.1 Implement `cobol/forward.cpy`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477091
+      }
+    ],
+    "7.2 Implement `cobol/parity_test.cob` and `scripts/parity.ps1`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477156
+      }
+    ],
+    "8. Checkpoint: parity test passes on Tiny_Config": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477208
+      }
+    ],
+    "9.1 Implement `cobol/tokenizer.cpy`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477271
+      }
+    ],
+    "10.1 Implement `cobol/sampler.cpy` with the generation loop": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477341
+      }
+    ],
+    "11.1 Write `story/halloween.story`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477401
+      }
+    ],
+    "11.2 Implement `cobol/story_runner.cob`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477456
+      }
+    ],
+    "11.3 Write `scripts/run.ps1`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477523
+      }
+    ],
+    "12. Checkpoint: story runs end to end on Tiny_Config": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477588
+      }
+    ],
+    "13.1 Create the Kiro hooks in `.kiro/hooks/`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477652
+      }
+    ],
+    "13.2 Write `SETUP.md`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477708
+      }
+    ],
+    "14.1 Create `config/small.json`": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477769
+      }
+    ],
+    "14.2 Rebuild vocab, retrain, and export the small model": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477824
+      }
+    ],
+    "14.3 Run the parity test on the small weights": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477886
+      }
+    ],
+    "14.4 Measure seconds per token on Small_Config": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345477940
+      }
+    ],
+    "15. Final checkpoint: Stage 2 parity passes": [
+      {
+        "executionId": "acb61c10-6955-451a-aacb-aabc0c3740c9",
+        "chatSessionId": "sess_f2d6e29e-391b-44bf-9fbf-daafd074a2e4",
+        "timestamp": 1796345478022
+      }
+    ]
+  }
+}

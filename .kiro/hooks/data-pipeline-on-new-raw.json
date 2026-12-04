@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Rebuild corpus when a raw text is added",
+      "trigger": "PostFileCreate",
+      "description": "Re-runs the data pipeline on existing raw files (no download) to rebuild corpus, vocab, and encoded tokens (Req 10.3).",
+      "matcher": "data[\\\\/]raw[\\\\/].*\\.txt$",
+      "action": {
+        "type": "command",
+        "command": "wsl -d Ubuntu-26.04 --cd ~/GPT1959 -- bash -c \"~/gpt1959-venv/bin/python python/data_prep.py --config config/tiny.json --skip-download\"",
+        "timeout": 600
+      }
+    }
+  ]
+}

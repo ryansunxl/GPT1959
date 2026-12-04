@@ -1,5 +1,5 @@
 *> GPT1959 toolchain check: displays a banner line.
-*> Free-format source using only features common to gcobol and GnuCOBOL.
+*> Free-format source, compiled with gcobol (see scripts/build.sh).
 IDENTIFICATION DIVISION.
 PROGRAM-ID. HELLO.
 

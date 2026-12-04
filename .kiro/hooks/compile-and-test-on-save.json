@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Compile and test COBOL on save",
+      "trigger": "PostFileSave",
+      "description": "Rebuilds all COBOL programs with gcobol and, only if the build succeeds, runs the math-op unit tests and reports PASS/FAIL counts (Req 10.1, 10.2).",
+      "matcher": "\\.(cob|cpy)$",
+      "action": {
+        "type": "command",
+        "command": "wsl -d Ubuntu-26.04 --cd ~/GPT1959 -- bash -c \"scripts/build.sh && scripts/test.sh\"",
+        "timeout": 300
+      }
+    }
+  ]
+}

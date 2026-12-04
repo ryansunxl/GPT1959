@@ -305,7 +305,6 @@ COMPUTE MAX-VAL = FUNCTION MAX(A B C).
 
 **Practice Platforms:**
 - Local gcobol installation
-- GnuCOBOL (if gcobol doesn't work)
 - Mainframe access (if available)
 
 ---

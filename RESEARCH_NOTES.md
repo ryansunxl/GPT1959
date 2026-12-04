@@ -811,7 +811,7 @@ python compare.py reference.txt cobol_output.txt --tolerance=1e-4
 - Contingency: Use COMP-2 (double precision floats)
 
 **Risk: gcobol doesn't work on Windows**
-- Mitigation: Test early, have GnuCOBOL as backup
+- Mitigation: Test early
 - Contingency: Use WSL or Linux VM
 
 **Risk: Model doesn't generate coherent text**

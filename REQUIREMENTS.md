@@ -328,7 +328,7 @@
 - Matrix operations performance in COBOL
   - Mitigation: Optimize compiler flags, small model size
 - gcobol compiler bugs or limitations
-  - Mitigation: Have GnuCOBOL as backup
+  - Mitigation: Spike risky features (binary I/O, COMP-2 math) early and stay within gcobol's supported features
 
 **Medium Risk:**
 - Model quality with small training data
@@ -355,7 +355,6 @@
 - Week 4: Polish and documentation (flexible)
 
 **Contingency Plans:**
-- If gcobol fails: Switch to GnuCOBOL
 - If full GPT too complex: Simplify to bigram/trigram model
 - If COBOL too slow: Hybrid approach (critical path in C)
 - If time runs short: Focus on MVP, cut stretch goals

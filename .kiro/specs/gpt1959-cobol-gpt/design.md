@@ -6,7 +6,7 @@ GPT1959 is a word-level GPT-2 style language model with two halves that must com
 **bit-for-bit comparable math**:
 
 - A **Python/PyTorch** half for data preparation, training, export, and reference generation.
-- A **pure COBOL** half (gcobol in the `Ubuntu-26.04` WSL distro, portable to GnuCOBOL `cobc`) that loads the
+- A **pure COBOL** half (gcobol in the `Ubuntu-26.04` WSL distro) that loads the
   exported weights and runs inference in `COMP-2` double precision to drive an interactive,
   choice-based Halloween story.
 
@@ -28,7 +28,7 @@ because every COBOL loop is bounded by `Config_Header` values, never by compile-
 | Inference arithmetic | COBOL `COMP-2` (IEEE 754 float64), native on x86-64 Linux |
 | Data prep / training / export / reference | Python 3 + PyTorch |
 | Reference tests | Python (NumPy/PyTorch) emitting expected values |
-| Build orchestration | PowerShell on Windows calling `wsl -d Ubuntu-26.04` (`gcobol`, optional `cobc`) |
+| Build orchestration | Bash scripts inside `Ubuntu-26.04` (`gcobol`); repo at `~/GPT1959` in the WSL filesystem |
 | Parameter storage | Single flat `COMP-2` table with computed offsets |
 | Weights file | Uniform 8-byte little-endian records (header ints + float64 params) |
 | Inference strategy | Full recompute per token (no KV cache in Stage 1) |
@@ -79,7 +79,7 @@ GPT1959/
   data/              corpus.txt, vocab.txt, sources.json
   weights/           weights.bin, reference.bin (gitignored)
   story/             halloween.story
-  scripts/           common.ps1, build.ps1, test.ps1, parity.ps1, run.ps1 (call into WSL)
+  scripts/           common.sh, build.sh, test.sh, parity.sh, run.sh (bash, run inside WSL)
   docs/              FORMAT_SPEC.md
   .kiro/hooks/       *.kiro.hook
 ```
@@ -185,7 +185,7 @@ a transformer newcomer (Req 2.7).
 
 ### Design decision: uniform 8-byte little-endian records
 
-The lowest-risk layout that works identically in gcobol and GnuCOBOL is a file where **every
+The lowest-risk layout for gcobol is a file where **every
 slot is exactly 8 bytes, little-endian**:
 
 - **Header integers** are 8-byte signed integers (`COMP-5 PIC S9(18)`), which on x86-64 Linux
@@ -201,7 +201,7 @@ most error-prone area for a rusty COBOL developer, so uniformity is worth the fe
 bytes.
 
 Rejected alternatives: 4-byte `BINARY-LONG` header ints (mixes 4- and 8-byte records in one
-file, fragile across compilers); storing header ints as doubles (violates Req 3.2's "integers"
+file, fragile to parse); storing header ints as doubles (violates Req 3.2's "integers"
 and risks float-to-int rounding surprises).
 
 ### Byte layout
@@ -283,7 +283,7 @@ The flat parameter table is declared once at `Max_Limits` capacity:
              10 PARAM-VAL  COMP-2  OCCURS 3800000 TIMES.   *> ~30.4 MB ceiling
 ```
 
-~30 MB of static `WORKING-STORAGE` is well within what gcobol and GnuCOBOL handle on a 64-bit
+~30 MB of static `WORKING-STORAGE` is well within what gcobol handles on a 64-bit
 host (static BSS, not stack). This is confirmed as feasible; a single flat table avoids the
 real risk, which is dozens of nested `OCCURS` tables with per-tensor subscript bugs. The
 `Tiny_Config` only *uses* the first ~168k slots, so Tiny touches little memory at run time even
@@ -345,7 +345,7 @@ draw with a uniform `[0,1)` sample over the cumulative distribution. Temperature
 argmax (Req 7.2).
 
 The PRNG is a **hand-written Park-Miller "MINSTD" linear congruential generator** so results
-are identical across gcobol and GnuCOBOL (Req 7.3), unlike compiler-specific `FUNCTION RANDOM`:
+are deterministic for a given seed and independent of `FUNCTION RANDOM` (Req 7.3):
 
 ```
 state   = (16807 * state) mod 2147483647                    # 2^31 - 1
@@ -373,8 +373,8 @@ belong in different divisions. Each component is therefore split into two copybo
 
 For example, `loader.cpy` in the component map means `loader-ws.cpy` plus `loader-pd.cpy`.
 The file `SELECT` clause for the weights file goes in a third small copybook
-(`loader-sel.cpy`) copied into `FILE-CONTROL`. Build commands pass `-I cobol` so both
-compilers find the copybooks. Paragraph names are prefixed by component (`LDR-`, `TOK-`,
+(`loader-sel.cpy`) copied into `FILE-CONTROL`. Build commands pass `-I cobol` so gcobol
+finds the copybooks. Paragraph names are prefixed by component (`LDR-`, `TOK-`,
 `FWD-`, `SMP-`, `MOP-`) to avoid name clashes when several components are copied into one
 program.
 
@@ -404,12 +404,21 @@ Each 8-byte record is mapped by `REDEFINES`:
 
 - Loads `vocab.txt` (one `word<TAB>id` per line) into a word table; if the entry count differs
   from header `vocab_size`, display both counts and stop (Req 5.2).
-- **Shared tokenizer rules (must match Python exactly):**
-  1. Lowercase every ASCII letter.
-  2. Treat whitespace as a separator (never emitted as a token).
+- **Shared tokenizer rules (must match Python exactly; the header of `python/textproc.py` is
+  the source of truth):**
+  0. ASCII normalization, before lowercasing: scan the UTF-8 bytes left to right; if the 3
+     bytes at the current position are `E2 80 98` or `E2 80 99` emit `'`, `E2 80 9C` or
+     `E2 80 9D` emit `"`, `E2 80 93` or `E2 80 94` emit `-`, `E2 80 A6` emit `...`, and
+     advance 3 bytes; otherwise pass the byte through and advance 1.
+  1. Lowercase only ASCII `A`-`Z`; no other character is case-mapped.
+  2. Treat every byte that is not a word character or punctuation (whitespace, other ASCII
+     symbols, any remaining non-ASCII byte) as a separator (never emitted as a token).
   3. Treat each character in the punctuation set `. , ! ? ; : " ' ( ) -` as its own token.
-  4. A maximal run of letters/digits between separators/punctuation is one word token.
+  4. A maximal run of ASCII `a`-`z`/`0`-`9` between separators/punctuation is one word token.
   These rules are intentionally minimal so both sides can match character-for-character.
+- **Vocabulary order:** `<unk>` is ID 0; IDs 1 to `vocab_size`-1 are the most frequent corpus
+  tokens by descending count, ties broken by ascending ASCII order; tokens longer than 32
+  characters (the `PIC X(32)` word width) are never in the vocab, so they encode to `<unk>`.
 - Encode: map each word token to its vocab ID; any word absent from the table emits the
   `<unk>` ID (Req 5.4).
 - Decode: join word tokens with single spaces; attach a punctuation token to the preceding word
@@ -431,9 +440,18 @@ it is sampled (Req 7.4, 7.5).
 ### Story_Runner (`story_runner.cob`)
 
 Loads and validates the `Story_Graph_File`, renders the start node, loops over choices, builds
-prompts (most recent context + chosen option text, truncated to the last `seq_len` tokens),
-displays generated continuations, and handles endings with restart/quit. Title banner and story
-text wrap to 80 columns (Req 8.9).
+prompts (most recent context + chosen option text, truncated from the end to the context
+window), displays generated continuations, and handles endings with restart/quit. Title banner
+and story text wrap to 80 columns (Req 8.9).
+
+**Context window.** The Story_Runner keeps at most `SR-CONTEXT-WINDOW` tokens of context
+(default 32, never more than `seq_len`). Before each generation it trims the prompt from the
+front so that prompt length + `max_new_tokens` fits in the window (Req 8.5). Forward-pass cost
+grows with context length, so this keeps Tiny under 1 s/token (Req 7.6).
+
+**`<unk>` display.** When a sampled token is `<unk>`, the story output shows `...` instead
+(Req 8.10). Sampling and context are unchanged: the `<unk>` ID is still sampled and appended.
+The Parity_Test and the default decode used by tests keep the literal `<unk>`.
 
 ## Data Models
 
@@ -578,35 +596,42 @@ stop. The shipped `halloween.story` has at least two distinct endings reachable 
 
 ## Build toolchain
 
-PowerShell scripts in `scripts/` invoke WSL with an explicit distro, never the WSL default
-(the machine's default distro is `Ubuntu` 24.04, which has no gcobol). Each script accepts a
-`-Distro` parameter and dot-sources a shared `scripts/common.ps1` that sets `$Distro` to
-`Ubuntu-26.04` when the parameter is not given, so every WSL call is `wsl -d $Distro ...`.
-`common.ps1` also holds the shared helpers: converting the repo path to its WSL path and the
-path of the Python venv (`~/gpt1959-venv`).
+The repository lives in the Linux filesystem of the `Ubuntu-26.04` WSL distro at
+`~/GPT1959` (cloned from GitHub), not on the Windows drive, so file I/O (weights loading,
+checkpoint writes, compiles) avoids the slow `/mnt/c` path. Kiro opens it as
+`\\wsl.localhost\Ubuntu-26.04\<home>\GPT1959`.
 
-Success is determined by exit code only. `cobc` prints a harmless
-`<command-line>: warning: '_FORTIFY_SOURCE' redefined` note on every compile, so the scripts
-never treat compiler warnings or stderr output as failure. They show the output and check
-`$LASTEXITCODE`.
+All scripts in `scripts/` are bash and run inside `Ubuntu-26.04`. Each script sources a shared
+`scripts/common.sh` that sets `set -euo pipefail`, resolves the repo root from the script's own
+location (so scripts work from any working directory), and defines the venv path
+`$HOME/gpt1959-venv` and its Python `$PY`. No script calls `wsl` or PowerShell.
 
-All COBOL uses only features common to gcobol and
-GnuCOBOL (Req 9.3): standard fixed/free-form source, `COMP-2`, `COMP-5`, `ORGANIZATION
+The only Windows-side commands are the Kiro hooks, because Kiro runs hook commands in
+PowerShell. Each hook is a single `wsl -d Ubuntu-26.04 --cd ~/GPT1959 -- bash -c "<cmd>"` call.
+The distro is always named explicitly, because the machine's WSL default is `Ubuntu` 24.04,
+which has no gcobol. Any `&&` sits inside the quoted bash command, so Windows PowerShell 5.1
+(which has no `&&`) never parses it.
+
+Success is determined by the gcobol exit code only. The scripts never treat compiler
+warnings or stderr output as failure. They show the output and check the compiler's exit
+status (Req 9.2).
+
+All COBOL uses only features supported by gcobol 15.2.0 (Req 9.3): standard fixed/free-form source, `COMP-2`, `COMP-5`, `ORGANIZATION
 SEQUENTIAL`, `UNSTRING`, intrinsic functions `EXP`, `SQRT`, `MOD`, `MAX`.
 
 | Script | Action |
 |---|---|
-| `common.ps1` | Dot-sourced by the other scripts; defines `$Distro` (default `Ubuntu-26.04`), the WSL repo path, and the venv path |
-| `build.ps1 [-GnuCOBOL] [-Distro <name>]` | Compile all COBOL in WSL with `gcobol -O3 -I cobol` (or `cobc -x -O2 -free -I cobol` with `-GnuCOBOL`); report success or compiler errors; exit non-zero on any failure (Req 9.1, 9.2) |
-| `test.ps1` | Run the COBOL unit-test suite (`tests.cob`) and report pass/fail counts |
-| `parity.ps1` | Run `parity_test` against `reference.bin` |
-| `run.ps1` | Launch `story_runner` with the current `weights.bin`/`vocab.txt`/story |
+| `common.sh` | Sourced by the other scripts; strict mode, repo root, venv path and `$PY` |
+| `build.sh` | Compile every `cobol/*.cob` with `gcobol -O3 -ffree-form -I cobol` into `bin/`; report success or compiler errors; exit non-zero on any failure (Req 9.1, 9.2) |
+| `test.sh` | Run the COBOL unit-test suite (`tests.cob`) and report pass/fail counts |
+| `parity.sh [--weights P] [--reference P]` | Run `parity_test` against `reference.bin` |
+| `run.sh [--weights P] [--vocab P] [--story P]` | Launch `story_runner` with the current `weights.bin`/`vocab.txt`/story |
 
 Source format: all COBOL is written in one consistent format. Free format is assumed; if the
-installed gcobol does not auto-detect it, `build.ps1` adds gcobol's free-form option. The
-spike in task 1.2 confirms the exact flags on both compilers.
+installed gcobol does not auto-detect it, `build.sh` adds gcobol's free-form option. The
+spike in task 1.2 confirms the exact flags.
 
-A `SETUP.md` covers the `Ubuntu-26.04` distro, the apt install of gcobol and GnuCOBOL, the
+A `SETUP.md` covers the `Ubuntu-26.04` distro, the apt install of gcobol, the
 Python venv, and the full data→train→export→run sequence (Req 9.5).
 
 **gcobol availability.** The target distro is `Ubuntu-26.04` (Ubuntu 26.04 LTS), installed
@@ -614,13 +639,21 @@ alongside the existing `Ubuntu` 24.04 distro, which stays the WSL default. Ubunt
 package gcobol, which is why 26.04 is used. Inside `Ubuntu-26.04` everything comes from apt:
 
 ```
-sudo apt install gcobol gnucobol python3-venv python3-pip
+sudo apt install gcobol python3-venv python3-pip
 ```
 
-This provides gcobol 15.2.0, GnuCOBOL 3.2.0 (`cobc`), and Python 3.14 with venv and pip
-(verified with a fixed-format hello-world on both compilers). PyTorch goes into a venv at
-`~/gpt1959-venv` inside the same distro. GnuCOBOL stays the fallback via `build.ps1 -GnuCOBOL`;
-because the source uses only the common feature subset (Req 9.3), it is a complete fallback.
+This provides gcobol 15.2.0 and Python 3.14 with venv and pip (verified with a fixed-format
+hello-world). PyTorch goes into a venv at `~/gpt1959-venv` inside the same distro.
+
+### gcobol 15.2 constraints
+
+Findings from building on gcobol 15.2.0:
+
+- `COMP-2` subtraction (`-`, `SUBTRACT`, unary minus) gives wrong results, so the code
+  writes `a - b` as `a + b * -1`.
+- A subscript followed by reference modification (for example `ITEM(I)(1:4)`) is rejected.
+- Moving an open-ended slice (`REC(N:)`) of a `LINE SEQUENTIAL` record pads with NULs.
+- The build flags are `gcobol -O3 -ffree-form -I cobol`.
 
 ## Kiro hooks
 
@@ -628,24 +661,23 @@ Stored in `.kiro/hooks/` (which `.gitignore` keeps tracked — Req 10.6):
 
 | Hook | Trigger | Matcher | Action |
 |---|---|---|---|
-| compile-and-test-on-save | File save | `\.(cob\|cpy)$` | run `scripts/build.ps1`; run `scripts/test.ps1` only if the build exit code is 0; report pass/fail counts (Req 10.1, 10.2) |
+| compile-and-test-on-save | File save | `\.(cob\|cpy)$` | run `scripts/build.sh`; run `scripts/test.sh` only if the build exit code is 0; report pass/fail counts (Req 10.1, 10.2) |
 | data-pipeline-on-new-raw | File create | `data[\\/]raw[\\/].*\.txt$` | run `python/data_prep.py --config config/tiny.json --skip-download` with the venv Python inside `Ubuntu-26.04` (Req 10.3) |
 | training-log-monitor | Manual (user-triggered) | — | run `python/log_tail.py <log path>` with the venv Python inside `Ubuntu-26.04`, report latest step, train loss, val loss (Req 10.4) |
-| demo-launcher | Manual (user-triggered) | — | build then `scripts/run.ps1` (Req 10.5) |
+| demo-launcher | Manual (user-triggered) | — | `scripts/run.sh`, which builds first (Req 10.5) |
 
 Design notes on the hooks:
 
-- **Python runs inside `Ubuntu-26.04`.** Python and PyTorch are installed only in the venv in
-  that distro, so the Python hooks call it explicitly, for example
-  `wsl -d Ubuntu-26.04 --cd <repo WSL path> ~/gpt1959-venv/bin/python python/log_tail.py <log path>`.
-  The COBOL hooks go through the PowerShell scripts, which already use `wsl -d $Distro`.
+- **Every hook enters WSL once.** Kiro runs hook commands in Windows PowerShell, so each hook
+  is one call of the form `wsl -d Ubuntu-26.04 --cd ~/GPT1959 -- bash -c "<cmd>"`. Python
+  hooks use the venv Python, for example
+  `wsl -d Ubuntu-26.04 --cd ~/GPT1959 -- bash -c "~/gpt1959-venv/bin/python python/log_tail.py <log path>"`.
 
 - **Compile and test are one hook.** Kiro has no trigger that fires after another hook
   succeeds, so a separate "test-after-compile" hook cannot be chained. The save hook runs one
-  command that gates the test on the build result, for example
-  `powershell -NoProfile -Command "& ./scripts/build.ps1; if ($LASTEXITCODE -eq 0) { & ./scripts/test.ps1 }"`.
-  This requires `build.ps1` to `exit 1` on any compile failure. Windows PowerShell 5.1 does not
-  support `&&`, so the `$LASTEXITCODE` check is used instead.
+  command that gates the test on the build result:
+  `wsl -d Ubuntu-26.04 --cd ~/GPT1959 -- bash -c "scripts/build.sh && scripts/test.sh"`.
+  This requires `build.sh` to exit non-zero on any compile failure.
 - **The training log monitor is manual.** File-save hooks fire when a file is saved in the
   editor, not when another process (the Trainer) appends to a file. A save trigger on the log
   would never fire during training. The monitor is a user-triggered hook that the developer

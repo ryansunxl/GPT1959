@@ -1,0 +1,27 @@
+{
+  "name": "small",
+  "dim": 256,
+  "n_layers": 4,
+  "vocab_size": 2000,
+  "seq_len": 128,
+  "hidden_dim": 1024,
+  "train": {
+    "steps": 2400,
+    "batch_size": 32,
+    "learning_rate": 0.0006,
+    "weight_decay": 0.01,
+    "log_interval": 100,
+    "eval_batches": 10,
+    "val_fraction": 0.1,
+    "seed": 1959
+  },
+  "paths": {
+    "corpus": "data/corpus.txt",
+    "vocab": "data/small_vocab.txt",
+    "encoded": "data/small_tokens.npy",
+    "log": "logs/small_train.log",
+    "checkpoint": "weights/small.pt",
+    "weights": "weights/small_weights.bin",
+    "reference": "weights/small_reference.bin"
+  }
+}
